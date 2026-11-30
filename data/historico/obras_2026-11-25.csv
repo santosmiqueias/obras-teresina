@@ -249,10 +249,10 @@ id_projeto,situacao,valor_empenhado,valor_pago,pct_exec_fisica,prazo_vencido,pro
 152690.22-50,Cadastrada,0.0,0.0,,False,True
 152691.22-05,Concluída,0.0,0.0,100.0,False,True
 152692.22-40,Cadastrada,0.0,0.0,,False,True
-1539.22-00,Concluída,765152.05,113379.33,100.0,False,True
+1539.22-00,Concluída,765152.05,113379.32999999999,100.0,False,True
 1540.22-02,Concluída,0.0,0.0,17.0,False,True
 1542.22-27,Em execução,28185654.74,22315985.8,65.0,True,True
-1543.22-94,Concluída,882401.98,222883.82,100.0,False,True
+1543.22-94,Concluída,882401.98,222883.81999999998,100.0,False,True
 159671.22-00,Cadastrada,0.0,0.0,,False,True
 159836.22-36,Cadastrada,0.0,0.0,,False,True
 159842.22-00,Cadastrada,0.0,0.0,,False,True
@@ -404,7 +404,7 @@ id_projeto,situacao,valor_empenhado,valor_pago,pct_exec_fisica,prazo_vencido,pro
 29348.22-07,Em execução,28732279.0,0.0,0.93,False,False
 29742.22-61,Em execução,79900.0,0.0,99.0,True,True
 29759.22-03,Em execução,686550.0,0.0,80.0,False,True
-2995.22-06,Em execução,92453328.68,67669587.51,45.0,False,True
+2995.22-06,Em execução,92453328.67999999,67669587.51,45.0,False,True
 2997.22-20,Em execução,15758576.29,15602292.36,79.0,True,True
 30256.22-31,Cadastrada,214393.72,214393.72,,False,True
 30644.22-54,Em execução,4785919.0,0.0,100.0,False,False
@@ -417,7 +417,7 @@ id_projeto,situacao,valor_empenhado,valor_pago,pct_exec_fisica,prazo_vencido,pro
 32582.22-90,Em execução,399000.0,0.0,82.0,True,False
 3281.22-95,Cadastrada,20628000.0,0.0,,False,True
 3286.22-01,Cadastrada,7504157.8,0.0,,False,True
-3299.22-71,Cadastrada,28237638.28,0.0,,False,True
+3299.22-71,Cadastrada,28237638.279999997,0.0,,False,True
 33112.22-36,Em execução,5135197.0,0.0,3.29,False,True
 3312.22-24,Cadastrada,7400000.0,0.0,,False,True
 34990.31-07,Em execução,0.0,0.0,19.0,True,True
@@ -429,13 +429,13 @@ id_projeto,situacao,valor_empenhado,valor_pago,pct_exec_fisica,prazo_vencido,pro
 36790.22-18,Em execução,1512148.9,612787.78,94.28,True,True
 37091.22-46,Em execução,636143.0,0.0,0.0,False,False
 37206.22-99,Em execução,1680800.0,0.0,0.0,False,False
-3758.22-27,Concluída,525603.97,389855.71,100.0,False,True
+3758.22-27,Concluída,525603.97,389855.70999999996,100.0,False,True
 3765.22-03,Concluída,991850.0,991850.0,100.0,False,True
 37900.22-78,Cadastrada,935000.0,0.0,,False,True
 37910.22-35,Em execução,1462500.0,0.0,0.0,False,True
 3806.22-10,Concluída,2845500.41,2331420.48,100.0,False,True
 3820.22-83,Cadastrada,0.0,0.0,,False,True
-39726.22-42,Cadastrada,2089160.71,0.0,,False,True
+39726.22-42,Cadastrada,2089160.7100000002,0.0,,False,True
 40158.22-66,Em execução,2301743.68,0.0,0.0,False,True
 40160.22-92,Em execução,2301743.68,0.0,0.0,False,True
 4071.22-49,Cadastrada,79553.69,79553.69,,False,True
