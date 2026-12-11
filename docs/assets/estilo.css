@@ -370,3 +370,57 @@ footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; g
 .sub-tabs .more.csv { margin-left: auto; }
 .sub-tabs .tabs { margin-left: auto; }
 .sub-tabs .tabs + .csv { margin-left: 0; }
+
+/* ---------- página do estado ---------- */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); border: 0; }
+.busca-cidade { margin: 4px 0 22px; max-width: 640px; }
+.busca-campo { display: flex; align-items: center; gap: 8px; background: #fff; border-radius: 12px; padding: 6px 6px 6px 14px; box-shadow: 0 6px 24px rgba(0,0,0,.25); }
+.busca-campo svg { color: #62646a; flex: none; }
+.busca-campo input { flex: 1; min-width: 0; border: 0; outline: 0; font: 500 16px Inter, system-ui, sans-serif; color: #17181a; background: transparent; padding: 8px 0; }
+.busca-campo button { font: 600 14px Inter, system-ui, sans-serif; border: 0; border-radius: 9px; background: #1b64be; color: #fff; padding: 10px 16px; cursor: pointer; white-space: nowrap; }
+.busca-campo button:hover { background: #1757ac; }
+.busca-msg { min-height: 1em; margin: 8px 0 0; font-size: 14px; color: var(--hero-muted); }
+.busca-msg a { color: var(--hero-text); }
+.atalhos { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: 13px; color: var(--hero-muted); }
+.atalhos a { color: var(--hero-text); background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.16); border-radius: 999px; padding: 3px 10px; text-decoration: none; }
+.atalhos a:hover { background: rgba(255,255,255,.16); }
+.mapa-card { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; padding: 16px; }
+.mapa-pi { height: 600px; border-radius: 10px; background: var(--surface-1); }
+.mapa-pi.leaflet-container { background: var(--surface-1); }
+.mapa-pi path.leaflet-interactive { cursor: pointer; }
+.mapa-lado { display: flex; flex-direction: column; gap: 6px; padding: 6px 4px; min-width: 0; }
+.mapa-lado h3 { margin: 0; }
+.legenda-seq { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 14px; }
+.leg-faixa { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.leg-faixa i { width: 26px; height: 14px; border-radius: 3px; flex: none; }
+.top-titulo { font-size: 14px !important; margin-top: 4px !important; }
+.top-lista { list-style: none; margin: 0; padding: 0; counter-reset: top; }
+.top-lista li { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-top: 1px solid var(--border); font-size: 14px; counter-increment: top; }
+.top-lista li::before { content: counter(top) "."; color: var(--text-tertiary); width: 18px; flex: none; }
+.top-lista li a { flex: 1; color: var(--text-primary); text-decoration: none; font-weight: 500; }
+.top-lista li a:hover { color: var(--accent); text-decoration: underline; }
+.top-lista li span { font-weight: 600; }
+.filtro-ranking { font: inherit; font-size: 14px; color: var(--text-primary); background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 7px 12px; height: 36px; min-width: 200px; }
+#ranking td.nome a { color: var(--text-primary); text-decoration: none; }
+#ranking td.nome a:hover { color: var(--accent); text-decoration: underline; }
+#ranking td.nome { min-width: 160px; }
+.estadual-card { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto; gap: 20px; align-items: center; text-decoration: none; color: var(--text-primary); transition: border-color .15s ease, transform .15s ease; }
+.estadual-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+.estadual-nums { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.estadual-nums div { display: flex; flex-direction: column; }
+.estadual-nums b { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
+.estadual-nums span { font-size: 12.5px; color: var(--text-secondary); }
+.estadual-ir { font-weight: 600; color: var(--accent); white-space: nowrap; }
+@media (max-width: 900px) {
+  .mapa-card { grid-template-columns: 1fr; }
+  .mapa-pi { height: 480px; }
+  .estadual-card { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .mapa-pi { height: 420px; }
+  .estadual-nums { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .busca-campo button { padding: 10px 12px; }
+  .filtro-ranking { min-width: 0; flex: 1; }
+  #ranking tr.row { grid-template-columns: 1fr 1fr; }
+}
+.mapa-pi .leaflet-control-attribution { background: transparent; color: var(--text-tertiary); }

@@ -6,11 +6,11 @@ Fonte: https://portaldatransparencia.gov.br/download-de-dados/convenios
 (arquivo nacional atualizado periodicamente; não exige chave de API).
 
 Uso:
-  python scripts/coletar_convenios.py                  # Teresina (PI)
-  python scripts/coletar_convenios.py --uf PI --municipio TERESINA
+  python scripts/coletar_convenios.py                       # estado inteiro (PI)
+  python scripts/coletar_convenios.py --municipio TERESINA  # só um município
 
-Saída: data/convenios_raw_<municipio>.csv     (convênios, colunas originais)
-       data/convenios_ob_raw_<municipio>.csv  (ordens bancárias = cada repasse)
+Saída: data/convenios_raw_<uf ou municipio>.csv     (convênios, colunas originais)
+       data/convenios_ob_raw_<uf ou municipio>.csv  (ordens bancárias = cada repasse)
 """
 
 from __future__ import annotations
@@ -60,7 +60,7 @@ def baixar(sessao: requests.Session, url: str, tentativas: int = 4) -> bytes:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--uf", default="PI")
-    ap.add_argument("--municipio", default="TERESINA", help="nome como aparece no arquivo, em maiúsculas")
+    ap.add_argument("--municipio", default="", help="nome como aparece no arquivo, em maiúsculas (vazio = estado inteiro)")
     ap.add_argument("--saida", default="data")
     args = ap.parse_args()
 
@@ -75,7 +75,10 @@ def main() -> None:
         partes = []
         with z.open(nome) as f:
             for bloco in pd.read_csv(io.TextIOWrapper(f, encoding="latin1"), sep=";", dtype=str, chunksize=100_000):
-                partes.append(bloco[(bloco["UF"] == args.uf) & (bloco["NOME MUNICÍPIO"] == args.municipio)])
+                filtro = bloco["UF"] == args.uf
+                if args.municipio:
+                    filtro &= bloco["NOME MUNICÍPIO"] == args.municipio
+                partes.append(bloco[filtro])
         df = pd.concat(partes, ignore_index=True)
 
         # Ordens bancárias: cada repasse feito, com data e valor
@@ -89,7 +92,7 @@ def main() -> None:
 
     saida = Path(args.saida)
     saida.mkdir(parents=True, exist_ok=True)
-    slug = args.municipio.lower().replace(" ", "_")
+    slug = (args.municipio or args.uf).lower().replace(" ", "_")
     df.to_csv(saida / f"convenios_raw_{slug}.csv", index=False, encoding="utf-8")
     ob.to_csv(saida / f"convenios_ob_raw_{slug}.csv", index=False, encoding="utf-8")
     (saida / "metadados_convenios.json").write_text(json.dumps({
@@ -101,7 +104,8 @@ def main() -> None:
         "convenios": len(df),
         "ordens_bancarias": len(ob),
     }, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(f"{len(df)} convênios de {args.municipio}/{args.uf} -> {saida}/convenios_raw_{slug}.csv")
+    print(f"{len(df)} convênios ({args.municipio or 'estado inteiro'}/{args.uf}), {len(ob)} ordens bancárias"
+          f" -> {saida}/convenios_raw_{slug}.csv")
 
 
 if __name__ == "__main__":

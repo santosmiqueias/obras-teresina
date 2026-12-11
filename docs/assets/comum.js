@@ -169,5 +169,9 @@ function convPill(c) {
   return `<span class="pill">${esc(c.grupo_situacao)}</span>`;
 }
 
-function paginaObra(id) { return `obra.html?id=${encodeURIComponent(id)}`; }
+function paginaObra(id, m) {
+  const mm = m ?? window.MUN_ATUAL;
+  return `obra.html?id=${encodeURIComponent(id)}${mm != null ? `&m=${encodeURIComponent(mm)}` : ""}`;
+}
+function paginaMunicipio(ibge) { return `municipio.html?ibge=${encodeURIComponent(ibge)}`; }
 function normaliza(s) { return (s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/\s+/g, " ").trim(); }

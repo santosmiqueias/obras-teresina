@@ -4,13 +4,12 @@ let DATA = [], view = [], tab = "alerta", sortK = "previsto", sortDir = -1, show
 // ---------- filtros ----------
 function applyFilters() {
   const q = $("f-busca").value.trim().toLowerCase();
-  const sit = $("f-situacao").value, rep = $("f-repassador").value, todas = $("f-todas").checked;
+  const sit = $("f-situacao").value, rep = $("f-repassador").value;
   view = DATA.filter(o =>
-    (todas || o.em_teresina) &&
     (!sit || o.situacao === sit) &&
     (!rep || (o.repassador || "").split("; ").some(r => normaliza(r) === rep)) &&
     (!q || [o.nome, o._nome, o.id_projeto, o.repassador, o.orgao_responsavel, o.executor].join(" ").toLowerCase().includes(q)));
-  $("limpar").hidden = !(q || sit || rep || todas);
+  $("limpar").hidden = !(q || sit || rep);
   $("count").textContent = `${int.format(view.length)} ${view.length === 1 ? "projeto" : "projetos"}`;
   shown = 40;
   render();
@@ -32,7 +31,9 @@ function renderTiles() {
   $("t-pago-n").textContent = fin.length
     ? `${pct(emp ? pago / emp * 100 : 0)} de ${brlC.format(emp)} empenhados · dado disponível para ${int.format(fin.length)} projetos`
     : "nenhum projeto com dados de pagamento";
-  $("t-alerta").textContent = int.format(view.filter(o => o.alerta).length);
+  const nAl = view.filter(o => o.alerta).length;
+  $("t-alerta").textContent = int.format(nAl);
+  $("t-alerta").closest(".tile").classList.toggle("alert", nAl > 0);
 }
 
 // ---------- destaques ----------
@@ -157,7 +158,7 @@ function popupObra(o) {
 function renderMap() {
   if (!window.L) { $("map").innerHTML = '<p class="empty">Não foi possível carregar o mapa.</p>'; return; }
   if (!map) {
-    map = L.map("map", { scrollWheelZoom: false, zoomControl: true }).setView([-5.09, -42.80], 12);
+    map = L.map("map", { scrollWheelZoom: false, zoomControl: true }).setView([-7.0, -42.7], 7);
     map.on("click focus", () => map.scrollWheelZoom.enable());
     map.on("mouseout", () => map.scrollWheelZoom.disable());
     const Ctl = L.Control.extend({ onAdd() {
@@ -200,8 +201,31 @@ function renderMap() {
   const pts = view.filter(o => o.lat != null);
   cluster.addLayers(pts.map(o => L.marker([o.lat, o.lon], { icon: pinIcon(o.alerta), alerta: o.alerta, title: o._nome, zIndexOffset: o.alerta ? 1000 : 0 })
     .bindPopup(popupObra(o), { maxWidth: 300 })));
-  if (pts.length && !map._ajustado) { map.fitBounds(L.latLngBounds(pts.map(o => [o.lat, o.lon])).pad(0.05), { maxZoom: 14 }); map._ajustado = true; }
+  ajustarMapa(pts);
   $("map-sub").textContent = `${int.format(pts.length)} de ${int.format(view.length)} obras têm localização precisa. As demais usam um ponto genérico e ficam fora do mapa.`;
+}
+
+// contorno oficial do município (IBGE), desenhado no mapa
+let CONTORNO = null;
+function carregarContorno() {
+  if (MUN.ibge === "estadual" || !window.L) return;
+  fetch("geo/municipios_pi.json").then(r => r.json()).then(g => {
+    const f = g.features.find(x => String(x.properties.ibge) === String(MUN.ibge));
+    if (!f || !map) return;
+    CONTORNO = L.geoJSON(f, { interactive: false, style: { color: "#1b64be", weight: 2.5, opacity: .9, fill: true, fillColor: "#1b64be", fillOpacity: .04, dashArray: "6 4" } }).addTo(map);
+    CONTORNO.bringToBack();
+    ajustarMapa(view.filter(o => o.lat != null), true);
+  }).catch(() => {});
+}
+function ajustarMapa(pts, contornoChegou) {
+  if (map._ajustado && !contornoChegou) return;
+  const caixas = [];
+  if (pts.length) caixas.push(L.latLngBounds(pts.map(o => [o.lat, o.lon])));
+  if (CONTORNO) caixas.push(CONTORNO.getBounds());
+  if (!caixas.length) return;
+  const b = caixas.reduce((acc, c) => acc.extend(c), L.latLngBounds(caixas[0].getSouthWest(), caixas[0].getNorthEast()));
+  map.fitBounds(b.pad(0.05), { maxZoom: 14 });
+  map._ajustado = true;
 }
 
 // ---------- tabela ----------
@@ -244,7 +268,7 @@ function renderTable() {
         ["Convênio", (o.convenios || []).map(c => `nº ${c.numero}: ${brl.format(c.repassado || 0)} repassados de ${brl.format(c.acordado || 0)}`).join(" · ") || null],
         ["Paralisada/cancelada em", o.data_paralisacao_cancelamento ? dataBR(o.data_paralisacao_cancelamento) : null],
         ["Justificativa", o.justificativa],
-        ["Atenção", o.outro_municipio ? `o nome cita outro local (${o.outro_municipio})` : (!o.em_teresina ? "projeto de abrangência estadual ou nacional" : null)],
+        ["Atenção", avisoMunicipio(o)],
       ].filter(([, v]) => v);
       tr.insertAdjacentHTML("afterend", `<tr class="detail"><td colspan="6"><dl>${d.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl><p class="det-link"><a href="${paginaObra(o.id_projeto)}">Abrir página da obra →</a></p></td></tr>`);
       tr.setAttribute("aria-expanded", "true");
@@ -255,7 +279,7 @@ function renderTable() {
 }
 
 // ---------- convênios ----------
-let CONV = [], cvView = [], recebedor = "Prefeitura de Teresina", ctab = "andamento", cSortK = "valor_acordado", cSortDir = -1, cShown = 25;
+let CONV = [], cvView = [], recebedor = "Prefeitura", ctab = "andamento", cSortK = "valor_acordado", cSortDir = -1, cShown = 25;
 const GRUPOS = ["Em andamento", "Prestação de contas", "Concluído"];
 function renderConvenios() {
   if (!CONV.length) return;
@@ -300,7 +324,7 @@ function renderConvTable() {
   document.querySelectorAll("th[data-ck]").forEach(th => th.setAttribute("aria-sort", th.dataset.ck === cSortK ? (cSortDir > 0 ? "ascending" : "descending") : "none"));
   $("cv-tbody").innerHTML = rows.slice(0, cShown).map((c, i) => `
     <tr class="row" data-i="${i}" tabindex="0" aria-expanded="false">
-      <td class="nome"><div class="n">${esc(c._objeto)}</div><div class="o">${esc(ministerioCurto(c.orgao_superior))} · ${esc(c.recebedor === "Prefeitura de Teresina" ? "Prefeitura" : titleCase(c.convenente || ""))}</div></td>
+      <td class="nome"><div class="n">${esc(c._objeto)}</div><div class="o">${esc(ministerioCurto(c.orgao_superior))} · ${esc(c.recebedor === "Prefeitura" ? "Prefeitura" : titleCase(c.convenente || ""))}</div></td>
       <td data-label="Situação">${convPill(c)}</td>
       <td class="num" data-label="Acordado">${brlC.format(c.valor_acordado || 0)}</td>
       <td data-label="Repassado"><span class="bar-mini"><span class="meter"><i style="width:${Math.min(100, c.pct_repassado || 0)}%"></i></span><span class="tabular">${pct(c.pct_repassado)}</span></span></td>
@@ -340,8 +364,12 @@ function setupConvenios(cv) {
   CONV = cv.convenios.map(c => ({ ...c, _objeto: sentenceCase(c.objeto || "Objeto não informado") }));
   if (!CONV.length) return;
   $("convenios").hidden = false;
-  const opts = ["Prefeitura de Teresina", "Entidades sem fins lucrativos", "Outros órgãos públicos", "Todos"];
-  $("c-recebedor").innerHTML = opts.map(o => `<button type="button" aria-pressed="${o === recebedor}" data-r="${esc(o)}">${o === "Prefeitura de Teresina" ? "Prefeitura" : o === "Entidades sem fins lucrativos" ? "Entidades" : o === "Outros órgãos públicos" ? "Outros órgãos" : "Todos"}</button>`).join("");
+  // só os recebedores que existem nesta cidade (na página estadual, o Governo do Estado)
+  const ROTULOS = { "Prefeitura": "Prefeitura", "Governo do Estado": "Governo do Estado", "Entidades sem fins lucrativos": "Entidades", "Outros órgãos públicos": "Outros órgãos", "Empresas": "Empresas" };
+  const presentes = Object.keys(ROTULOS).filter(r => CONV.some(c => c.recebedor === r && c.grupo_situacao !== "Cancelado ou anulado"));
+  if (!presentes.includes(recebedor)) recebedor = presentes[0] || "Todos";
+  const opts = [...presentes, "Todos"];
+  $("c-recebedor").innerHTML = opts.map(o => `<button type="button" aria-pressed="${o === recebedor}" data-r="${esc(o)}">${ROTULOS[o] || "Todos"}</button>`).join("");
   $("c-recebedor").querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
     recebedor = b.dataset.r; cShown = 25;
     $("c-recebedor").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b));
@@ -358,7 +386,7 @@ function setupConvenios(cv) {
   }));
   $("cv-more").addEventListener("click", () => { cShown += 25; renderConvTable(); });
   $("cv-fonte").innerHTML = `Fonte: <a href="https://portaldatransparencia.gov.br/download-de-dados/convenios">Portal da Transparência</a>, arquivo de ${dataBR((cv.arquivo_portal || "").replace(/(\d{4})(\d{2})(\d{2})/, "$1-$2-$3"))}. Convênios com vigência a partir de 2015, sem os do Governo do Estado.`;
-  const pref = CONV.filter(c => c.recebedor === "Prefeitura de Teresina" && c.grupo_situacao === "Em andamento");
+  const pref = CONV.filter(c => c.recebedor === "Prefeitura" && c.grupo_situacao === "Em andamento");
   const A = pref.reduce((s, c) => s + (c.valor_acordado || 0), 0), P = pref.reduce((s, c) => s + (c.valor_repassado || 0), 0);
   if (A) $("lede").insertAdjacentHTML("beforeend", ` Nos convênios em andamento com a Prefeitura, a União acordou <b>${brlC.format(A)}</b>, mas repassou só <b>${pct(P / A * 100)}</b> até agora.`);
 }
@@ -379,17 +407,17 @@ function setupNovidades(hist) {
   const limite = new Date(); limite.setDate(limite.getDate() - 90);
   const recentes = reps.filter(r => new Date(r.d) >= limite);
   $("nv-rep-sub").textContent = recentes.length
-    ? `Nos últimos 90 dias, a União fez ${int.format(recentes.length)} ${recentes.length === 1 ? "repasse" : "repasses"} em convênios com quem está em Teresina, somando ${brlC.format(recentes.reduce((s, r) => s + r.v, 0))}.`
+    ? `Nos últimos 90 dias, a União fez ${int.format(recentes.length)} ${recentes.length === 1 ? "repasse" : "repasses"} em convênios com quem está ${MUN.ibge === "estadual" ? "no grupo estadual" : `em ${MUN.nome}`}, somando ${brlC.format(recentes.reduce((s, r) => s + r.v, 0))}.`
     : "Nenhum repasse nos últimos 90 dias. Abaixo, os mais recentes registrados.";
   $("nv-repasses").innerHTML = reps.slice(0, 6).map(({ d, v, c }) => {
     const obra = (c.obras_relacionadas || [])[0];
-    return `<li><time>${dataBR(d)}</time><div><b class="tabular">${brlC.format(v)}</b> · ${esc(c.recebedor === "Prefeitura de Teresina" ? "Prefeitura" : titleCase(c.convenente || ""))}
+    return `<li><time>${dataBR(d)}</time><div><b class="tabular">${brlC.format(v)}</b> · ${esc(c.recebedor === "Prefeitura" ? "Prefeitura" : titleCase(c.convenente || ""))}
       <span>${esc(c._objeto)}${obra ? ` · <a href="${paginaObra(obra)}">ver obra</a>` : ""}</span></div></li>`;
   }).join("") || '<li class="nodata">Sem repasses registrados.</li>';
 
   // mudanças nas obras entre as duas últimas fotos semanais
   const porId = Object.fromEntries(DATA.map(o => [o.id_projeto, o]));
-  const muds = (hist.mudancas || []).filter(m => porId[m.id] && porId[m.id].em_teresina);
+  const muds = (hist.mudancas || []).filter(m => porId[m.id]);
   const inicio = (hist.datas || [])[0];
   if (!hist.comparado_com) {
     $("nv-mud-sub").textContent = inicio
@@ -400,7 +428,7 @@ function setupNovidades(hist) {
   }
   $("nv-mud-sub").textContent = muds.length
     ? `${int.format(muds.length)} ${muds.length === 1 ? "mudança" : "mudanças"} entre ${dataBR(hist.comparado_com)} e ${dataBR(hist.datas[hist.datas.length - 1])}.`
-    : `Nenhuma mudança nas obras de Teresina entre ${dataBR(hist.comparado_com)} e ${dataBR(hist.datas[hist.datas.length - 1])}.`;
+    : `Nenhuma mudança nas obras ${MUN.ibge === "estadual" ? "estaduais" : `de ${MUN.nome}`} entre ${dataBR(hist.comparado_com)} e ${dataBR(hist.datas[hist.datas.length - 1])}.`;
   const prioridade = { situacao: 0, prazo_vencido: 1, pagamento: 2, execucao: 3, nova: 4, prazo_regularizado: 5 };
   $("nv-mudancas").innerHTML = muds.sort((a, b) => prioridade[a.tipo] - prioridade[b.tipo]).slice(0, 8).map(m => {
     const o = porId[m.id], ruim = m.tipo === "prazo_vencido" || (m.tipo === "situacao" && ["Paralisada", "Inacabada", "Cancelada"].includes(m.para));
@@ -454,16 +482,31 @@ let linhasObras = [], linhasConv = [];
 function render() { renderTiles(); renderFeatures(); renderBars(); renderComparison(); renderMap(); renderTable(); renderConvenios(); }
 
 // ---------- início ----------
-Promise.all([
-  fetch("data.json").then(r => r.json()),
-  fetch("convenios.json").then(r => r.ok ? r.json() : { convenios: [] }).catch(() => ({ convenios: [] })),
-  fetch("historico.json").then(r => r.ok ? r.json() : {}).catch(() => ({})),
-]).then(([d, cv, hist]) => {
+let MUN = {};
+function avisoMunicipio(o) {
+  if (o.escopo && o.escopo !== "municipal") return o.confianca_municipio === "programa nacional" ? "programa nacional com ponto no estado" : "obra estadual ou de vários municípios";
+  if (o.confianca_municipio === "localização") return "município definido pela localização cadastrada (o nome da obra não cita a cidade)";
+  return null;
+}
+const slug = s => normaliza(s).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const IBGE = new URLSearchParams(location.search).get("ibge");
+if (!IBGE) location.replace("./");
+window.MUN_ATUAL = IBGE;
+fetch(`dados/m/${encodeURIComponent(IBGE)}.json`).then(r => { if (!r.ok) throw new Error("município não encontrado"); return r.json(); }).then(d => {
+  MUN = d;
+  const cv = { convenios: d.convenios, arquivo_portal: d.arquivo_portal }, hist = d.historico || {};
+  const estadual = d.ibge === "estadual";
+  const nomeCurto = estadual ? "no Piauí (obras estaduais e de vários municípios)" : `em ${d.nome}`;
+  document.title = estadual ? "Obras estaduais e de vários municípios · Piauí" : `Obras federais em ${d.nome} (PI)`;
+  $("kicker").textContent = estadual ? `Dados abertos · ${d.uf_nome}` : `Dados abertos · ${d.nome} (${d.uf})${d.populacao ? ` · ${int.format(d.populacao)} habitantes` : ""}`;
   DATA = d.obras.map(o => ({ ...o, _nome: nomeObra(o) }));
-  const base = DATA.filter(o => o.em_teresina), al = base.filter(o => o.alerta);
+  const al = DATA.filter(o => o.alerta);
   const valAl = al.reduce((s, o) => s + (o.previsto || 0), 0);
-  $("headline").innerHTML = `<em>${int.format(al.length)} obras federais</em> em Teresina estão paradas ou com o prazo vencido`;
-  $("lede").innerHTML = `Juntas, somam <b>${brlC.format(valAl)}</b> em investimento previsto. Este painel mostra a situação de <b>${int.format(base.length)} obras</b> com recursos federais na capital do Piauí: quanto já foi pago, quanto foi construído e onde estão.`;
+  $("headline").innerHTML = al.length
+    ? `<em>${int.format(al.length)} ${al.length === 1 ? "obra federal" : "obras federais"}</em> ${nomeCurto} ${al.length === 1 ? "está parada ou com" : "estão paradas ou com"} o prazo vencido`
+    : `Nenhuma obra federal ${nomeCurto} está parada ou com o prazo vencido`;
+  $("lede").innerHTML = (al.length ? `Juntas, somam <b>${brlC.format(valAl)}</b> em investimento previsto. ` : "") +
+    `Este painel mostra a situação de <b>${int.format(DATA.length)} ${DATA.length === 1 ? "obra" : "obras"}</b> com recursos federais ${estadual ? "de abrangência estadual, nacional ou em vários municípios" : `em ${d.nome}`}: quanto já foi pago, quanto foi construído e onde estão.`;
   const atual = `Base do Obrasgov.br atualizada em ${dataBR(d.data_atualizacao_base)}`;
   $("meta").innerHTML = `<span>${atual}</span><a href="#metodologia">Como ler estes dados</a><a href="https://api-publica.obrasgov.gestao.gov.br/obras/docs">Fonte: API Obrasgov.br</a>`;
   $("foot-meta").textContent = atual;
@@ -476,9 +519,9 @@ Promise.all([
   });
   Object.entries(reps).map(([k, v]) => [k, orgaoCurto(v.nome)]).sort((a, b) => a[1].localeCompare(b[1], "pt-BR"))
     .forEach(([k, nome]) => $("f-repassador").insertAdjacentHTML("beforeend", `<option value="${esc(k)}">${esc(nome)}</option>`));
-  ["f-situacao", "f-repassador", "f-todas"].forEach(id => $(id).addEventListener("change", applyFilters));
+  ["f-situacao", "f-repassador"].forEach(id => $(id).addEventListener("change", applyFilters));
   let t; $("f-busca").addEventListener("input", () => { clearTimeout(t); t = setTimeout(applyFilters, 200); });
-  $("limpar").addEventListener("click", () => { $("f-busca").value = ""; $("f-situacao").value = ""; $("f-repassador").value = ""; $("f-todas").checked = false; applyFilters(); });
+  $("limpar").addEventListener("click", () => { $("f-busca").value = ""; $("f-situacao").value = ""; $("f-repassador").value = ""; applyFilters(); });
   document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => { tab = b.dataset.tab; shown = 40; setTabs(); renderTable(); }));
   document.querySelectorAll("th[data-k]").forEach(th => th.addEventListener("click", () => {
     if (sortK === th.dataset.k) sortDir *= -1; else { sortK = th.dataset.k; sortDir = ["previsto", "pago", "pct_fisico"].includes(sortK) ? -1 : 1; }
@@ -488,9 +531,10 @@ Promise.all([
   $("cmp-more").addEventListener("click", () => { cmpAll = true; renderComparison(); });
   let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { renderBars(); renderConvenios(); if (map) map.invalidateSize(); }, 150); });
     applyFilters();
+  carregarContorno();
   setupConvenios(cv);
   renderConvenios();
   setupNovidades(hist);
-  $("csv-obras").addEventListener("click", () => baixarCSV(`obras-teresina-${tab}.csv`, COLS_OBRAS, linhasObras));
-  $("csv-conv").addEventListener("click", () => baixarCSV(`convenios-teresina-${ctab}.csv`, COLS_CONV, linhasConv));
-}).catch(err => { $("lede").textContent = "Erro ao carregar os dados: " + err.message; });
+  $("csv-obras").addEventListener("click", () => baixarCSV(`obras-${slug(d.nome)}-${tab}.csv`, COLS_OBRAS, linhasObras));
+  $("csv-conv").addEventListener("click", () => baixarCSV(`convenios-${slug(d.nome)}-${ctab}.csv`, COLS_CONV, linhasConv));
+}).catch(err => { $("headline").textContent = "Não foi possível carregar"; $("lede").innerHTML = `${esc(err.message)}. <a href="./">Voltar ao Piauí</a>`; });

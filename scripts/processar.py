@@ -1,6 +1,17 @@
 """
-Transforma as respostas brutas da API (data/raw/<ibge>/*.json) em uma
-tabela única: data/obras_<ibge>.csv — uma linha por projeto.
+Transforma as respostas brutas da coleta estadual (data/raw_estado/) em uma
+tabela única: data/obras_<uf>.csv — uma linha por obra, já atribuída a um
+município (ou ao grupo "estadual / vários municípios").
+
+Atribuição do município (coluna municipio_ibge e confianca_municipio):
+  1. o nome da obra cita exatamente um município do estado -> esse município
+     (confiança "nome");
+  2. cita vários: fica no município da localização se ele está entre os
+     citados; senão vai para "vários municípios";
+  3. não cita nenhum: obra de abrangência estadual ("Estado do Piauí",
+     "municípios") ou programa nacional (UF principal de fora) vai para o
+     grupo estadual; senão usa o município da localização cadastrada
+     (confiança "localização"), se for um só.
 
 Definições (veja também a seção "Metodologia" do README):
   valor_previsto     soma de investimentos_previstos (todas as fontes)
@@ -11,8 +22,8 @@ Definições (veja também a seção "Metodologia" do README):
   prazo_vencido      situação "Em execução" e dt_final_prevista já passou
   abrangencia_ampla  projeto estadual/nacional que apenas tem um ponto em
                      Teresina (nome cita "Estado" ou UF principal != PI)
-  ponto_generico     coordenada igual à mais repetida da base (ponto padrão,
-                     não é o endereço real da obra)
+  ponto_generico     coordenada repetida em 3 ou mais obras do mesmo município
+                     (ponto padrão, como o centro da cidade: não é o endereço da obra)
   valor_simbolico    valor_previsto <= R$ 1 (preenchimento de cadastro)
   outro_municipio    nome cita outro município do PI ("- Floriano - PI",
                      "em Uruçuí/PI"): provavelmente não fica em Teresina
@@ -27,6 +38,8 @@ from datetime import date
 from pathlib import Path
 
 import pandas as pd
+
+from municipios import Municipios, normaliza
 
 SITUACOES_PROBLEMA = {"Paralisada", "Inacabada"}
 RE_CIDADE = re.compile(
@@ -111,35 +124,88 @@ def linha(d: dict, hoje: str) -> dict | None:
     }
 
 
+RE_AMPLA = re.compile(r"ESTADO DO PIAUI|NO ESTADO|ESTADUAL|MUNICIPIOS|DIVERSOS MUNICIPIOS")
+BBOX_PI = {"lat": (-10.95, -2.70), "lon": (-45.99, -40.35)}
+
+
+def atribuir_municipio(nome: str, uf_principal: str | None, geo: set[int], mun: "Municipios",
+                       uf: str = "PI") -> tuple[str, int | None, str]:
+    """(escopo, código IBGE, confiança) de uma obra. Escopo: municipal, varios ou estadual."""
+    citados = mun.citados(nome)
+    if len(citados) == 1:
+        return "municipal", citados[0], "nome"
+    if len(citados) > 1:
+        if len(geo) == 1 and next(iter(geo)) in citados:
+            return "municipal", next(iter(geo)), "nome e localização"
+        return "varios", None, "nome"
+    if RE_AMPLA.search(normaliza(nome)):
+        return "estadual", None, "nome"
+    if uf_principal and uf_principal != uf:
+        return "estadual", None, "programa nacional"  # ex.: "Expansão dos Hospitais Universitários Federais"
+    if len(geo) == 1:
+        return "municipal", next(iter(geo)), "localização"
+    if len(geo) > 1:
+        return "varios", None, "localização"
+    return "estadual", None, "sem localização"
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--ibge", type=int, default=2211001)
+    ap.add_argument("--uf", default="PI")
     ap.add_argument("--dados", default="data")
     args = ap.parse_args()
 
-    raw = Path(args.dados) / "raw" / str(args.ibge)
+    dados = Path(args.dados)
+    raw = dados / "raw_estado"
+    carregar = lambda n: json.loads((raw / f"{n}.json").read_text(encoding="utf-8"))
+    mun = Municipios.do_arquivo(dados / f"municipios_{args.uf.lower()}.csv")
+
+    por_id: dict[str, dict] = {}
+    for p in carregar("projetos"):
+        por_id[p["id_projeto_investimento"]] = {"projeto-investimento": [p], "execucao-fisica": [], "empenho": [],
+                                                "historico-situacao-cancelada-paralisada": []}
+    for ep in ("execucao-fisica", "empenho", "historico-situacao-cancelada-paralisada"):
+        for x in carregar(ep):
+            if x["id_projeto_investimento"] in por_id:
+                por_id[x["id_projeto_investimento"]][ep].append(x)
+    geo: dict[str, set[int]] = {}
+    for g in carregar("geometrias"):
+        if g.get("cod_ibge"):
+            geo.setdefault(g["id_projeto_investimento"], set()).add(int(g["cod_ibge"]))
+
     hoje = date.today().isoformat()
-    linhas = [l for f in sorted(raw.glob("*.json"))
-              if (l := linha(json.loads(f.read_text(encoding="utf-8")), hoje))]
-    df = pd.DataFrame(linhas).sort_values(["situacao", "valor_previsto"], ascending=[True, False])
-    coord = df.latitude.astype(str).str[:7] + "," + df.longitude.astype(str).str[:8]
-    df["ponto_generico"] = coord == coord.value_counts().index[0]
-    df["provavelmente_em_teresina"] = ~df.abrangencia_ampla & df.outro_municipio.isna()
+    linhas = []
+    for pid, d in por_id.items():
+        l = linha(d, hoje)
+        if not l:
+            continue
+        escopo, cod, conf = atribuir_municipio(l["nome"], l["uf_principal"], geo.get(pid, set()), mun, args.uf)
+        l.update({"escopo": escopo, "municipio_ibge": cod, "municipio": mun.nome.get(cod) if cod else None,
+                  "confianca_municipio": conf, "municipios_localizacao": "; ".join(map(str, sorted(geo.get(pid, set()))))})
+        linhas.append(l)
+    df = pd.DataFrame(linhas)
+    for c in ("latitude", "longitude"):
+        df[c] = pd.to_numeric(df[c], errors="coerce")
 
-    destino = Path(args.dados) / f"obras_{args.ibge}.csv"
-    df.to_csv(destino, index=False, encoding="utf-8-sig")  # utf-8-sig abre certo no Excel
+    # ponto genérico: mesma coordenada em 3+ obras do mesmo município
+    coord = df.latitude.round(4).astype(str) + "," + df.longitude.round(4).astype(str)
+    chave = df.municipio_ibge.astype(str) + "|" + coord
+    repet = chave.map(chave.value_counts())
+    df["ponto_generico"] = df.latitude.notna() & (repet >= 3)
+    df["localizacao_precisa"] = (df.latitude.between(*BBOX_PI["lat"]) & df.longitude.between(*BBOX_PI["lon"])
+                                 & ~df.ponto_generico & (df.escopo == "municipal"))
+    df = df.drop(columns=["outro_municipio", "abrangencia_ampla", "provavelmente_em_teresina"], errors="ignore")
 
-    local = df[df.provavelmente_em_teresina]
-    print(f"{len(df)} projetos na API -> {len(local)} provavelmente em Teresina -> {destino}")
-    print(f"  ponto genérico: {df.ponto_generico.sum()} | valor simbólico: {df.valor_simbolico.sum()}"
-          f" | outro município no nome: {df.outro_municipio.notna().sum()}"
-          f" | abrangência estadual/nacional: {df.abrangencia_ampla.sum()}\n")
-    print("Projetos por situação (provavelmente em Teresina):")
-    print(local.groupby("situacao").agg(qtd=("id_projeto", "count"),
-                                        valor_previsto=("valor_previsto", "sum")).to_string())
-    prob = local[local.situacao.isin(SITUACOES_PROBLEMA) | local.prazo_vencido]
-    print(f"\nParalisadas/inacabadas ou em execução com prazo vencido: {len(prob)}")
-    print(f"Com dados de empenho/pagamento: {local.tem_dados_financeiros.sum()} de {len(local)}")
+    destino = dados / f"obras_{args.uf.lower()}.csv"
+    df.sort_values(["municipio", "situacao", "valor_previsto"], ascending=[True, True, False]).to_csv(
+        destino, index=False, encoding="utf-8-sig")
+    m = df[df.escopo == "municipal"]
+    print(f"{len(df)} obras -> {destino}")
+    print(f"  municipais: {len(m)} em {m.municipio_ibge.nunique()} municípios | vários municípios: {(df.escopo == 'varios').sum()}"
+          f" | estaduais: {(df.escopo == 'estadual').sum()}")
+    print("  confiança:", m.confianca_municipio.value_counts().to_dict())
+    print(f"  localização precisa: {df.localizacao_precisa.sum()} | com alerta: "
+          f"{(df.situacao.isin(SITUACOES_PROBLEMA) | df.prazo_vencido).sum()}")
 
 
 if __name__ == "__main__":

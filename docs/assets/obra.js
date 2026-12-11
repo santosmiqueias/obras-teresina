@@ -62,17 +62,19 @@ function eventosLinhaDoTempo(o, convs, serie, inicioMonitoramento) {
 }
 
 function renderObra(o, convs, hist) {
-  document.title = `${o._nome} · Obras Federais em Teresina`;
+  document.title = `${o._nome} · Obras federais no Piauí`;
   $("o-nome").textContent = o._nome;
   const parada = SITUACAO_PARADA.has(o.situacao);
   $("o-pills").innerHTML = pill(o) + (o.prazo_vencido || parada ? ` <span class="pill">${esc(o.situacao)}</span>` : "") +
-    (!o.em_teresina ? ' <span class="pill warn">⚠ Pode não ficar em Teresina</span>' : "");
-  $("o-org").textContent = [orgaoCurto(o.repassador || o.orgao_responsavel), o.tipo].filter(Boolean).join(" · ");
+    (o.escopo && o.escopo !== "municipal" ? ' <span class="pill">Estadual ou vários municípios</span>' : "");
+  $("o-org").textContent = [MUN.ibge === "estadual" ? null : `${MUN.nome} (${MUN.uf})`, orgaoCurto(o.repassador || o.orgao_responsavel), o.tipo].filter(Boolean).join(" · ");
 
   // resumo
   const mPrazo = mesesDesde(o.dt_final_prevista);
   $("o-tiles").innerHTML = [
-    tile("Valor previsto", o.previsto != null ? brlC.format(o.previsto) : "–", o.previsto != null ? brl.format(o.previsto) : "não informado (ou valor simbólico)"),
+    o.previsto_nacional
+      ? tile("Valor previsto", brlC.format(o.previsto_nacional), "valor do programa nacional inteiro: fica fora das somas do estado")
+      : tile("Valor previsto", o.previsto != null ? brlC.format(o.previsto) : "–", o.previsto != null ? brl.format(o.previsto) : "não informado (ou valor simbólico)"),
     tile("Pago", o.pago != null ? brlC.format(o.pago) : "–", o.pago != null ? `${pct(o.pct_pago)} do previsto · ${brlC.format(o.empenhado || 0)} empenhados` : "sem dado de pagamento nesta base",
       o.pct_pago != null ? `<div class="meter" aria-hidden="true"><i style="width:${Math.min(100, o.pct_pago)}%;background:var(--series-3)"></i></div>` : ""),
     tile("Construído", pct(o.pct_fisico), o.pct_fisico != null ? "execução física declarada pelo gestor" : "sem dado de execução",
@@ -137,7 +139,7 @@ function renderObra(o, convs, hist) {
     L.marker([o.lat, o.lon], { icon: pinIcon(o.alerta), title: o._nome }).addTo(map);
     $("o-gmaps").innerHTML = `<a href="${gmaps}" target="_blank" rel="noopener">Abrir no Google Maps ↗</a> · ver rotas e Street View`;
   } else {
-    $("o-map-sub").textContent = "Esta obra não tem localização precisa no cadastro: o ponto informado é genérico (centro da cidade) ou fica fora de Teresina, então ela não aparece no mapa.";
+    $("o-map-sub").textContent = "Esta obra não tem localização precisa no cadastro: o ponto informado é genérico (repetido em várias obras, como o centro da cidade), está fora do estado ou a obra abrange vários municípios.";
   }
 
   // dados do cadastro
@@ -149,7 +151,7 @@ function renderObra(o, convs, hist) {
     ["Prazo final previsto", dataBR(o.dt_final_prevista)],
     ["Paralisada/cancelada em", o.data_paralisacao_cancelamento ? dataBR(o.data_paralisacao_cancelamento) : null],
     ["Justificativa", o.justificativa],
-    ["Atenção", o.outro_municipio ? `o nome cita outro local (${o.outro_municipio}); a obra pode não ficar em Teresina` : (!o.em_teresina ? "projeto de abrangência estadual ou nacional" : null)],
+    ["Município", MUN.ibge === "estadual" ? "estadual, nacional ou vários municípios" : `${MUN.nome} (${({ "nome": "citado no nome da obra", "nome e localização": "citado no nome e na localização", "localização": "pela localização cadastrada" })[o.confianca_municipio] || o.confianca_municipio})`],
   ].filter(([, v]) => v);
   $("o-dados").innerHTML = dados.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("");
 }
@@ -162,22 +164,34 @@ function compartilhar() {
   else prompt("Copie o link:", url);
 }
 
-const id = new URLSearchParams(location.search).get("id");
+let MUN = {};
+const params = new URLSearchParams(location.search);
+const id = params.get("id");
 $("compartilhar").addEventListener("click", compartilhar);
-Promise.all([
-  fetch("data.json").then(r => r.json()),
-  fetch("convenios.json").then(r => r.ok ? r.json() : { convenios: [] }).catch(() => ({ convenios: [] })),
-  fetch("historico.json").then(r => r.ok ? r.json() : {}).catch(() => ({})),
-]).then(([d, cv, hist]) => {
-  $("foot-meta").textContent = `Base do Obrasgov.br atualizada em ${dataBR(d.data_atualizacao_base)}`;
-  const o = d.obras.find(x => x.id_projeto === id);
-  if (!o) {
-    $("o-nome").textContent = "Obra não encontrada";
-    $("o-org").innerHTML = id ? `Não há obra com o ID <b>${esc(id)}</b> nesta base. Ela pode ter sido removida do cadastro.` : "Nenhuma obra foi indicada no endereço.";
-    $("conteudo").innerHTML = '<p class="empty"><a href="./">Voltar ao painel</a></p>';
-    return;
-  }
-  o._nome = nomeObra(o);
-  const convs = cv.convenios.filter(c => (c.obras_relacionadas || []).includes(o.id_projeto));
-  renderObra(o, convs, hist);
-}).catch(err => { $("o-nome").textContent = "Erro ao carregar os dados"; $("o-org").textContent = err.message; });
+
+function naoEncontrada(msg) {
+  $("o-nome").textContent = "Obra não encontrada";
+  $("o-org").innerHTML = msg;
+  $("conteudo").innerHTML = '<p class="empty"><a href="./">Voltar ao painel do Piauí</a></p>';
+}
+
+// o endereço traz o município (m=); links antigos (só id=) usam o índice
+(params.get("m") ? Promise.resolve(params.get("m")) : fetch("dados/indice.json").then(r => r.json()).then(ix => ix[id]))
+  .then(m => {
+    if (!m) throw new Error("sem-municipio");
+    return fetch(`dados/m/${encodeURIComponent(m)}.json`).then(r => { if (!r.ok) throw new Error("sem-municipio"); return r.json(); });
+  })
+  .then(d => {
+    MUN = d; window.MUN_ATUAL = d.ibge;
+    $("foot-meta").textContent = `Base do Obrasgov.br atualizada em ${dataBR(d.data_atualizacao_base)}`;
+    document.querySelector(".voltar").href = paginaMunicipio(d.ibge) + "#obras";
+    document.querySelector(".voltar").textContent = d.ibge === "estadual" ? "← Obras estaduais e de vários municípios" : `← Voltar ao painel de ${d.nome}`;
+    const o = d.obras.find(x => x.id_projeto === id);
+    if (!o) return naoEncontrada(id ? `Não há obra com o ID <b>${esc(id)}</b> nesta base. Ela pode ter sido removida do cadastro.` : "Nenhuma obra foi indicada no endereço.");
+    o._nome = nomeObra(o);
+    const convs = d.convenios.filter(c => (c.obras_relacionadas || []).includes(o.id_projeto));
+    renderObra(o, convs, d.historico || {});
+  })
+  .catch(err => err.message === "sem-municipio"
+    ? naoEncontrada(id ? `Não há obra com o ID <b>${esc(id)}</b> nesta base. Ela pode ter sido removida do cadastro.` : "Nenhuma obra foi indicada no endereço.")
+    : (($("o-nome").textContent = "Erro ao carregar os dados"), ($("o-org").textContent = err.message)));

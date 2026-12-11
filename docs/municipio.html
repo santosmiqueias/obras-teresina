@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Obras federais no Piauí</title>
+<meta name="description" content="Quais obras com dinheiro federal estão paradas ou atrasadas em cada município do Piauí, quanto já foi pago e quanto foi construído. Dados abertos do Obrasgov.br.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Obras federais no Piauí: o que está parado ou atrasado na sua cidade">
+<meta property="og:description" content="Painel com dados abertos do Obrasgov.br e do Portal da Transparência: situação, execução física, pagamentos e repasses das obras federais em cada município do Piauí.">
+<meta property="og:image" content="https://santosmiqueias.github.io/obras-teresina/og.png">
+
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231b64be'/%3E%3Crect x='7' y='17' width='4' height='8' rx='1' fill='%23fff'/%3E%3Crect x='14' y='11' width='4' height='14' rx='1' fill='%23fff'/%3E%3Crect x='21' y='7' width='4' height='18' rx='1' fill='%23f47230'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="vendor/leaflet.markercluster/MarkerCluster.css">
+<link rel="stylesheet" href="assets/estilo.css">
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <div class="topbar">
+      <a class="brand" href="#">
+        <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#1b64be"/><rect x="7" y="17" width="4" height="8" rx="1" fill="#fff"/><rect x="14" y="11" width="4" height="14" rx="1" fill="#fff"/><rect x="21" y="7" width="4" height="18" rx="1" fill="#f47230"/></svg>
+        Obras no Piauí
+      </a>
+      <div class="top-actions">
+        <a class="icon-btn" href="https://github.com/santosmiqueias/obras-teresina" aria-label="Código no GitHub">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.22 1.88.87 2.34.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+          <span class="lbl">Código</span>
+        </a>
+        <button class="icon-btn" id="theme" type="button" aria-label="Alternar tema claro/escuro">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
+        </button>
+      </div>
+    </div>
+    <a class="voltar" href="./">← Todos os municípios do Piauí</a>
+    <p class="kicker" id="kicker">Dados abertos · Piauí</p>
+    <h1 id="headline">Carregando…</h1>
+    <p class="lede" id="lede">Carregando dados…</p>
+    <div class="meta" id="meta"></div>
+  </div>
+</header>
+
+<div class="bar">
+  <div class="wrap">
+    <div class="filters" role="search">
+      <div class="field">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input type="search" id="f-busca" placeholder="Buscar obra, órgão ou ID" aria-label="Buscar">
+      </div>
+      <select id="f-situacao" aria-label="Situação"><option value="">Todas as situações</option></select>
+      <select id="f-repassador" aria-label="Órgão repassador"><option value="">Todos os repassadores</option></select>
+    </div>
+    <span class="count" id="count" aria-live="polite"></span>
+    <button class="link-btn" id="limpar" type="button" hidden>Limpar filtros</button>
+  </div>
+</div>
+
+<main class="wrap">
+  <section aria-label="Resumo">
+    <div class="grid tiles">
+      <div class="card tile"><div class="label">Projetos</div><div class="value tabular skeleton" id="t-qtd">000</div><div class="note" id="t-qtd-n">&nbsp;</div></div>
+      <div class="card tile"><div class="label">Valor previsto</div><div class="value tabular skeleton" id="t-prev">R$ 0,0 bi</div><div class="note" id="t-prev-n">&nbsp;</div></div>
+      <div class="card tile"><div class="label">Valor pago</div><div class="value tabular skeleton" id="t-pago">R$ 0 mi</div><div class="meter" aria-hidden="true"><i id="t-pago-m" style="width:0"></i></div><div class="note" id="t-pago-n">&nbsp;</div></div>
+      <div class="card tile alert"><div class="label"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>Com alerta</div><div class="value tabular skeleton" id="t-alerta">00</div><div class="note">paralisadas, inacabadas ou com prazo vencido</div></div>
+    </div>
+  </section>
+
+  <section id="destaques">
+    <div class="section-head">
+      <div>
+        <h2>As maiores obras com alerta</h2>
+        <p class="sub">Obras paralisadas, inacabadas ou com o prazo final vencido, ordenadas pelo valor previsto. Clique para abrir a página da obra.</p>
+      </div>
+    </div>
+    <div class="grid three" id="features"></div>
+  </section>
+
+  <section id="novidades">
+    <div class="section-head">
+      <div>
+        <h2>O que mudou</h2>
+        <p class="sub">Os dados são atualizados automaticamente toda segunda-feira.</p>
+      </div>
+    </div>
+    <div class="grid two">
+      <div class="card">
+        <h3>Repasses mais recentes</h3>
+        <p class="sub" id="nv-rep-sub">Transferências da União em convênios.</p>
+        <ol class="nv-list" id="nv-repasses"></ol>
+      </div>
+      <div class="card">
+        <h3>Mudanças nas obras</h3>
+        <p class="sub" id="nv-mud-sub"></p>
+        <ol class="nv-list" id="nv-mudancas"></ol>
+      </div>
+    </div>
+  </section>
+
+  <section id="situacao">
+    <div class="section-head">
+      <div>
+        <h2>Onde cada obra está</h2>
+        <p class="sub">Em laranja, a parte de cada situação com alerta. Quase todo o dinheiro previsto está em obras ainda em execução.</p>
+      </div>
+    </div>
+    <div class="legend"><span><i class="sw" style="background:var(--series-1)"></i>Sem alerta</span><span><i class="sw" style="background:var(--series-2)"></i>Com alerta</span></div>
+    <div class="grid two">
+      <div class="card"><h3>Quantidade de projetos</h3><p class="sub">por situação declarada no Obrasgov</p><div class="chart" id="c-qtd"></div></div>
+      <div class="card"><h3>Valor previsto</h3><p class="sub">exclui projetos com valor simbólico (R$ 0,01)</p><div class="chart" id="c-valor"></div></div>
+    </div>
+  </section>
+
+  <section id="dinheiro">
+    <div class="section-head">
+      <div>
+        <h2>O dinheiro acompanha a obra?</h2>
+        <p class="sub" id="cmp-sub">Para cada obra com dados de pagamento, comparamos quanto do valor previsto já foi pago com quanto da obra já foi construído.</p>
+      </div>
+    </div>
+    <div class="card" style="margin-bottom:16px">
+      <div class="groups" role="group" aria-label="Filtrar obras pela comparação" id="cmp-groups"></div>
+      <div class="legend"><span><i class="sw" style="background:var(--series-1)"></i>Construído (execução física)</span><span><i class="sw" style="background:var(--series-3)"></i>Pago (% do valor previsto)</span></div>
+      <div class="cmp-list" id="cmp-list"></div>
+      <div class="table-foot" id="cmp-foot" hidden><button type="button" class="more" id="cmp-more">Mostrar todas</button></div>
+      <p class="fine" id="cmp-note"></p>
+    </div>
+    <div class="card">
+      <h3>Mapa das obras</h3>
+      <p class="sub" id="map-sub">Obras com localização precisa</p>
+      <div class="legend"><span><i class="dot" style="background:var(--series-1)"></i>Sem alerta</span><span><i class="dot" style="background:var(--series-2)"></i>Com alerta</span></div>
+      <div id="map" role="region" aria-label="Mapa das obras"></div>
+      <p class="map-hint">Clique em um alfinete para ver a obra. Círculos com número agrupam obras próximas: clique para aproximar. Para usar a roda do mouse, clique no mapa antes.</p>
+    </div>
+  </section>
+
+  <section id="convenios" hidden>
+    <div class="section-head">
+      <div>
+        <h2>Quanto o governo federal já repassou</h2>
+        <p class="sub">Convênios e contratos de repasse da União com quem está na cidade (prefeitura, entidades e órgãos), segundo o Portal da Transparência. Mostra o valor acordado e quanto já foi transferido.</p>
+      </div>
+      <div class="seg" role="group" aria-label="Quem recebe" id="c-recebedor"></div>
+    </div>
+    <div class="grid tiles" style="margin-bottom:16px">
+      <div class="card tile"><div class="label">Valor acordado</div><div class="value tabular" id="cv-acordado">–</div><div class="note" id="cv-acordado-n">&nbsp;</div></div>
+      <div class="card tile"><div class="label">Já repassado</div><div class="value tabular" id="cv-repassado">–</div><div class="meter" aria-hidden="true"><i id="cv-repassado-m" style="width:0"></i></div><div class="note" id="cv-repassado-n">&nbsp;</div></div>
+      <div class="card tile"><div class="label">Em andamento</div><div class="value tabular" id="cv-andamento">–</div><div class="note" id="cv-andamento-n">&nbsp;</div></div>
+      <div class="card tile alert"><div class="label"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>Sem nenhum repasse</div><div class="value tabular" id="cv-sem">–</div><div class="note" id="cv-sem-n">&nbsp;</div></div>
+    </div>
+    <div class="legend"><span><i class="sw" style="background:var(--series-1)"></i>Repassado</span><span><i class="sw track"></i>Ainda não repassado</span></div>
+    <div class="grid two" style="margin-bottom:16px">
+      <div class="card"><h3>Por situação do convênio</h3><p class="sub">exclui convênios cancelados ou anulados</p><div class="chart" id="c-cv-sit"></div></div>
+      <div class="card"><h3>Por ministério</h3><p class="sub">os 8 com maior valor acordado</p><div class="chart" id="c-cv-min"></div></div>
+    </div>
+    <div class="card" style="margin-bottom:16px">
+      <h3>Repasses por ano</h3>
+      <p class="sub">Soma dos repasses (ordens bancárias) pela data em que foram feitos. * ano em andamento.</p>
+      <div class="chart" id="c-cv-ano"></div>
+    </div>
+    <div class="card table-card">
+      <div class="sub-tabs">
+        <h3>Convênios</h3>
+        <div class="tabs" role="group" aria-label="Visão dos convênios">
+          <button type="button" data-ctab="andamento" aria-pressed="true">Em andamento</button>
+          <button type="button" data-ctab="todos" aria-pressed="false">Todos</button>
+        </div>
+        <button type="button" class="more csv" id="csv-conv">⬇ Baixar CSV</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr>
+            <th data-ck="objeto">Objeto</th>
+            <th data-ck="situacao">Situação</th>
+            <th data-ck="valor_acordado" class="num">Acordado</th>
+            <th data-ck="pct_repassado">Repassado</th>
+            <th data-ck="ultimo_repasse">Último repasse</th>
+            <th data-ck="fim_vigencia">Fim da vigência</th>
+          </tr></thead>
+          <tbody id="cv-tbody"></tbody>
+        </table>
+      </div>
+      <div id="cv-empty" class="empty" hidden>Nenhum convênio com esses filtros.</div>
+      <div class="table-foot" id="cv-foot" hidden><button type="button" class="more" id="cv-more">Mostrar mais</button></div>
+    </div>
+    <p class="fine" id="cv-fonte"></p>
+  </section>
+
+  <section id="obras">
+    <div class="section-head">
+      <div>
+        <h2>Todas as obras</h2>
+        <p class="sub">Clique em uma linha para ver órgão, empenhos e justificativa. Clique no cabeçalho para ordenar.</p>
+      </div>
+      <div class="table-actions">
+        <div class="tabs" role="group" aria-label="Visão da tabela">
+          <button type="button" data-tab="alerta" aria-pressed="true">Com alerta</button>
+          <button type="button" data-tab="todas" aria-pressed="false">Todas</button>
+        </div>
+        <button type="button" class="more csv" id="csv-obras">⬇ Baixar CSV</button>
+      </div>
+    </div>
+    <div class="card table-card">
+      <div class="table-wrap">
+        <table>
+          <thead><tr>
+            <th data-k="nome">Obra</th>
+            <th data-k="situacao">Situação</th>
+            <th data-k="previsto" class="num">Previsto</th>
+            <th data-k="pago" class="num">Pago</th>
+            <th data-k="pct_fisico">Executado</th>
+            <th data-k="dt_final_prevista">Prazo final</th>
+          </tr></thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+      <div id="empty" class="empty" hidden>Nenhuma obra com esses filtros.</div>
+      <div class="table-foot" id="foot" hidden><button type="button" class="more" id="more">Mostrar mais</button></div>
+    </div>
+  </section>
+
+  <section id="metodologia">
+    <div class="section-head">
+      <div>
+        <h2>Como ler estes dados</h2>
+        <p class="sub">Os dados vêm de cadastros feitos pelos próprios órgãos e têm limitações importantes. O Obrasgov não guarda histórico: o acompanhamento semanal começou em 11/12/2026 para o estado (em 25/11/2026 para Teresina).</p>
+      </div>
+    </div>
+    <div class="method">
+      <div class="card"><h3><span class="n">1</span>Fonte</h3><p><a href="https://api-publica.obrasgov.gestao.gov.br/obras/docs">API de Dados Abertos do Obrasgov.br</a>, do Ministério da Gestão e da Inovação (licença ODbL). Os dados são atualizados automaticamente toda semana.</p></div>
+      <div class="card"><h3><span class="n">2</span>Em qual cidade fica cada obra</h3><p>O cadastro muitas vezes usa uma coordenada genérica (por exemplo, o centro de Teresina) para obras de outras cidades. Por isso, quando o nome da obra cita um município, ela vai para esse município; senão, vale a localização cadastrada. Obras estaduais, nacionais ou de vários municípios ficam numa <a href="municipio.html?ibge=estadual">página própria</a>. O mapa só mostra coordenadas precisas.</p></div>
+      <div class="card"><h3><span class="n">3</span>Pagamentos e repasses</h3><p>Nas obras, só uma parte dos projetos tem empenhos na API do Obrasgov: <b>"sem dado" não significa que nada foi pago</b>. Os repasses por convênio vêm do <a href="https://portaldatransparencia.gov.br/download-de-dados/convenios">Portal da Transparência</a> (valor liberado pela União) e consideram convênios com vigência a partir de 2015, no município de quem recebe. Os do Governo do Estado ficam na página estadual. Obra e convênio só são ligados quando o número do convênio aparece no cadastro da obra.</p></div>
+      <div class="card"><h3><span class="n">4</span>Alerta não é irregularidade</h3><p>"Com alerta" = Paralisada, Inacabada ou "Em execução" com prazo vencido. Atrasos podem ter causas legítimas (licenciamento, decisão judicial, rescisão). Valor pago = pagamentos do exercício + restos a pagar pagos.</p></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Projeto de <a href="https://github.com/santosmiqueias">santosmiqueias</a> · código aberto no <a href="https://github.com/santosmiqueias/obras-teresina">GitHub</a></span>
+    <span id="foot-meta"></span>
+  </div>
+</footer>
+<div id="tip" role="tooltip"></div>
+
+<script src="vendor/leaflet/leaflet.js"></script>
+<script src="vendor/leaflet.markercluster/leaflet.markercluster.js"></script>
+<script src="assets/comum.js"></script>
+<script src="assets/painel.js"></script>
+</body>
+</html>

@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Obras Federais em Teresina</title>
-<meta name="description" content="Quais obras com dinheiro federal estão paradas ou atrasadas em Teresina (PI), quanto já foi pago e quanto foi construído. Dados abertos do Obrasgov.br.">
+<title>Obras federais no Piauí</title>
+<meta name="description" content="Quais obras com dinheiro federal estão paradas ou atrasadas em cada um dos 224 municípios do Piauí, quanto já foi pago e quanto a União já repassou. Dados abertos do Obrasgov.br e do Portal da Transparência.">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Obras federais em Teresina: o que está parado ou atrasado">
-<meta property="og:description" content="Painel com dados abertos do Obrasgov.br: situação, execução física e pagamentos de 670 obras com recursos federais na capital do Piauí.">
+<meta property="og:title" content="Obras federais no Piauí: o que está parado ou atrasado na sua cidade">
+<meta property="og:description" content="Painel com dados abertos: situação, execução física, pagamentos e repasses das obras federais nos 224 municípios do Piauí, atualizado toda semana.">
 <meta property="og:image" content="https://santosmiqueias.github.io/obras-teresina/og.png">
 <meta property="og:url" content="https://santosmiqueias.github.io/obras-teresina/">
 <meta name="twitter:card" content="summary_large_image">
@@ -16,16 +16,15 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
-<link rel="stylesheet" href="vendor/leaflet.markercluster/MarkerCluster.css">
 <link rel="stylesheet" href="assets/estilo.css">
 </head>
 <body>
 <header class="hero">
   <div class="wrap">
     <div class="topbar">
-      <a class="brand" href="#">
+      <a class="brand" href="./">
         <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#1b64be"/><rect x="7" y="17" width="4" height="8" rx="1" fill="#fff"/><rect x="14" y="11" width="4" height="14" rx="1" fill="#fff"/><rect x="21" y="7" width="4" height="18" rx="1" fill="#f47230"/></svg>
-        Obras em Teresina
+        Obras no Piauí
       </a>
       <div class="top-actions">
         <a class="icon-btn" href="https://github.com/santosmiqueias/obras-teresina" aria-label="Código no GitHub">
@@ -37,219 +36,122 @@
         </button>
       </div>
     </div>
-    <p class="kicker">Dados abertos · Teresina (PI)</p>
-    <h1 id="headline">Obras federais em Teresina</h1>
+    <p class="kicker">Dados abertos · 224 municípios do Piauí</p>
+    <h1 id="headline">Obras federais no Piauí</h1>
     <p class="lede" id="lede">Carregando dados…</p>
+    <form class="busca-cidade" id="busca-form" role="search" autocomplete="off">
+      <label for="busca-cidade" class="sr-only">Encontre sua cidade</label>
+      <div class="busca-campo">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="busca-cidade" type="search" placeholder="Encontre sua cidade" list="lista-cidades" aria-describedby="busca-msg">
+        <datalist id="lista-cidades"></datalist>
+        <button type="submit">Ver obras</button>
+      </div>
+      <p class="busca-msg" id="busca-msg" aria-live="polite"></p>
+      <div class="atalhos" id="atalhos"></div>
+    </form>
     <div class="meta" id="meta"></div>
   </div>
 </header>
 
-<div class="bar">
-  <div class="wrap">
-    <div class="filters" role="search">
-      <div class="field">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        <input type="search" id="f-busca" placeholder="Buscar obra, órgão ou ID" aria-label="Buscar">
-      </div>
-      <select id="f-situacao" aria-label="Situação"><option value="">Todas as situações</option></select>
-      <select id="f-repassador" aria-label="Órgão repassador"><option value="">Todos os repassadores</option></select>
-      <label class="check"><input type="checkbox" id="f-todas"> Incluir fora de Teresina</label>
-    </div>
-    <span class="count" id="count" aria-live="polite"></span>
-    <button class="link-btn" id="limpar" type="button" hidden>Limpar filtros</button>
-  </div>
-</div>
-
 <main class="wrap">
-  <section aria-label="Resumo">
+  <section aria-label="Resumo do estado">
     <div class="grid tiles">
-      <div class="card tile"><div class="label">Projetos</div><div class="value tabular skeleton" id="t-qtd">000</div><div class="note" id="t-qtd-n">&nbsp;</div></div>
-      <div class="card tile"><div class="label">Valor previsto</div><div class="value tabular skeleton" id="t-prev">R$ 0,0 bi</div><div class="note" id="t-prev-n">&nbsp;</div></div>
-      <div class="card tile"><div class="label">Valor pago</div><div class="value tabular skeleton" id="t-pago">R$ 0 mi</div><div class="meter" aria-hidden="true"><i id="t-pago-m" style="width:0"></i></div><div class="note" id="t-pago-n">&nbsp;</div></div>
-      <div class="card tile alert"><div class="label"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>Com alerta</div><div class="value tabular skeleton" id="t-alerta">00</div><div class="note">paralisadas, inacabadas ou com prazo vencido</div></div>
+      <div class="card tile"><div class="label">Obras federais</div><div class="value tabular skeleton" id="t-obras">0000</div><div class="note" id="t-obras-n">&nbsp;</div></div>
+      <div class="card tile"><div class="label">Valor previsto</div><div class="value tabular skeleton" id="t-prev">R$ 0 bi</div><div class="note" id="t-prev-n">&nbsp;</div></div>
+      <div class="card tile"><div class="label">Repassado em convênios</div><div class="value tabular skeleton" id="t-rep">R$ 0 bi</div><div class="meter" aria-hidden="true"><i id="t-rep-m" style="width:0"></i></div><div class="note" id="t-rep-n">&nbsp;</div></div>
+      <div class="card tile alert"><div class="label"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>Com alerta</div><div class="value tabular skeleton" id="t-alerta">000</div><div class="note">paralisadas, inacabadas ou com prazo vencido</div></div>
     </div>
   </section>
 
-  <section id="destaques">
+  <section id="mapa-estado">
     <div class="section-head">
       <div>
-        <h2>As maiores obras com alerta</h2>
-        <p class="sub">Obras paralisadas, inacabadas ou com o prazo final vencido, ordenadas pelo valor previsto. Clique para abrir a página da obra.</p>
+        <h2>O Piauí, município por município</h2>
+        <p class="sub">Escolha o que o mapa mostra. Passe o mouse para ver os números e clique em uma cidade para abrir o painel dela.</p>
       </div>
+      <div class="seg" role="group" aria-label="Indicador do mapa" id="indicadores"></div>
     </div>
-    <div class="grid three" id="features"></div>
-  </section>
-
-  <section id="novidades">
-    <div class="section-head">
-      <div>
-        <h2>O que mudou</h2>
-        <p class="sub">Os dados são atualizados automaticamente toda segunda-feira.</p>
-      </div>
-    </div>
-    <div class="grid two">
-      <div class="card">
-        <h3>Repasses mais recentes</h3>
-        <p class="sub" id="nv-rep-sub">Transferências da União em convênios.</p>
-        <ol class="nv-list" id="nv-repasses"></ol>
-      </div>
-      <div class="card">
-        <h3>Mudanças nas obras</h3>
-        <p class="sub" id="nv-mud-sub"></p>
-        <ol class="nv-list" id="nv-mudancas"></ol>
+    <div class="card mapa-card">
+      <div id="mapa-pi" class="mapa-pi" role="region" aria-label="Mapa dos municípios do Piauí"></div>
+      <div class="mapa-lado">
+        <h3 id="ind-titulo"></h3>
+        <p class="sub" id="ind-desc"></p>
+        <div class="legenda-seq" id="legenda"></div>
+        <h3 class="top-titulo" id="top-titulo">Maiores valores</h3>
+        <ol class="top-lista" id="top-lista"></ol>
       </div>
     </div>
   </section>
 
-  <section id="situacao">
+  <section id="ranking">
     <div class="section-head">
       <div>
-        <h2>Onde cada obra está</h2>
-        <p class="sub">Em laranja, a parte de cada situação com alerta. Quase todo o dinheiro previsto está em obras ainda em execução.</p>
-      </div>
-    </div>
-    <div class="legend"><span><i class="sw" style="background:var(--series-1)"></i>Sem alerta</span><span><i class="sw" style="background:var(--series-2)"></i>Com alerta</span></div>
-    <div class="grid two">
-      <div class="card"><h3>Quantidade de projetos</h3><p class="sub">por situação declarada no Obrasgov</p><div class="chart" id="c-qtd"></div></div>
-      <div class="card"><h3>Valor previsto</h3><p class="sub">exclui projetos com valor simbólico (R$ 0,01)</p><div class="chart" id="c-valor"></div></div>
-    </div>
-  </section>
-
-  <section id="dinheiro">
-    <div class="section-head">
-      <div>
-        <h2>O dinheiro acompanha a obra?</h2>
-        <p class="sub" id="cmp-sub">Para cada obra com dados de pagamento, comparamos quanto do valor previsto já foi pago com quanto da obra já foi construído.</p>
-      </div>
-    </div>
-    <div class="card" style="margin-bottom:16px">
-      <div class="groups" role="group" aria-label="Filtrar obras pela comparação" id="cmp-groups"></div>
-      <div class="legend"><span><i class="sw" style="background:var(--series-1)"></i>Construído (execução física)</span><span><i class="sw" style="background:var(--series-3)"></i>Pago (% do valor previsto)</span></div>
-      <div class="cmp-list" id="cmp-list"></div>
-      <div class="table-foot" id="cmp-foot" hidden><button type="button" class="more" id="cmp-more">Mostrar todas</button></div>
-      <p class="fine" id="cmp-note"></p>
-    </div>
-    <div class="card">
-      <h3>Mapa das obras</h3>
-      <p class="sub" id="map-sub">Obras com localização precisa</p>
-      <div class="legend"><span><i class="dot" style="background:var(--series-1)"></i>Sem alerta</span><span><i class="dot" style="background:var(--series-2)"></i>Com alerta</span></div>
-      <div id="map" role="region" aria-label="Mapa das obras"></div>
-      <p class="map-hint">Clique em um alfinete para ver a obra. Círculos com número agrupam obras próximas: clique para aproximar. Para usar a roda do mouse, clique no mapa antes.</p>
-    </div>
-  </section>
-
-  <section id="convenios" hidden>
-    <div class="section-head">
-      <div>
-        <h2>Quanto o governo federal já repassou</h2>
-        <p class="sub">Convênios e contratos de repasse da União com quem está em Teresina, segundo o Portal da Transparência. Mostra o valor acordado e quanto já foi transferido.</p>
-      </div>
-      <div class="seg" role="group" aria-label="Quem recebe" id="c-recebedor"></div>
-    </div>
-    <div class="grid tiles" style="margin-bottom:16px">
-      <div class="card tile"><div class="label">Valor acordado</div><div class="value tabular" id="cv-acordado">–</div><div class="note" id="cv-acordado-n">&nbsp;</div></div>
-      <div class="card tile"><div class="label">Já repassado</div><div class="value tabular" id="cv-repassado">–</div><div class="meter" aria-hidden="true"><i id="cv-repassado-m" style="width:0"></i></div><div class="note" id="cv-repassado-n">&nbsp;</div></div>
-      <div class="card tile"><div class="label">Em andamento</div><div class="value tabular" id="cv-andamento">–</div><div class="note" id="cv-andamento-n">&nbsp;</div></div>
-      <div class="card tile alert"><div class="label"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>Sem nenhum repasse</div><div class="value tabular" id="cv-sem">–</div><div class="note" id="cv-sem-n">&nbsp;</div></div>
-    </div>
-    <div class="legend"><span><i class="sw" style="background:var(--series-1)"></i>Repassado</span><span><i class="sw track"></i>Ainda não repassado</span></div>
-    <div class="grid two" style="margin-bottom:16px">
-      <div class="card"><h3>Por situação do convênio</h3><p class="sub">exclui convênios cancelados ou anulados</p><div class="chart" id="c-cv-sit"></div></div>
-      <div class="card"><h3>Por ministério</h3><p class="sub">os 8 com maior valor acordado</p><div class="chart" id="c-cv-min"></div></div>
-    </div>
-    <div class="card" style="margin-bottom:16px">
-      <h3>Repasses por ano</h3>
-      <p class="sub">Soma dos repasses (ordens bancárias) pela data em que foram feitos. * ano em andamento.</p>
-      <div class="chart" id="c-cv-ano"></div>
-    </div>
-    <div class="card table-card">
-      <div class="sub-tabs">
-        <h3>Convênios</h3>
-        <div class="tabs" role="group" aria-label="Visão dos convênios">
-          <button type="button" data-ctab="andamento" aria-pressed="true">Em andamento</button>
-          <button type="button" data-ctab="todos" aria-pressed="false">Todos</button>
-        </div>
-        <button type="button" class="more csv" id="csv-conv">⬇ Baixar CSV</button>
-      </div>
-      <div class="table-wrap">
-        <table>
-          <thead><tr>
-            <th data-ck="objeto">Objeto</th>
-            <th data-ck="situacao">Situação</th>
-            <th data-ck="valor_acordado" class="num">Acordado</th>
-            <th data-ck="pct_repassado">Repassado</th>
-            <th data-ck="ultimo_repasse">Último repasse</th>
-            <th data-ck="fim_vigencia">Fim da vigência</th>
-          </tr></thead>
-          <tbody id="cv-tbody"></tbody>
-        </table>
-      </div>
-      <div id="cv-empty" class="empty" hidden>Nenhum convênio com esses filtros.</div>
-      <div class="table-foot" id="cv-foot" hidden><button type="button" class="more" id="cv-more">Mostrar mais</button></div>
-    </div>
-    <p class="fine" id="cv-fonte"></p>
-  </section>
-
-  <section id="obras">
-    <div class="section-head">
-      <div>
-        <h2>Todas as obras</h2>
-        <p class="sub">Clique em uma linha para ver órgão, empenhos e justificativa. Clique no cabeçalho para ordenar.</p>
+        <h2>Todos os municípios</h2>
+        <p class="sub">Clique no cabeçalho para ordenar e em uma cidade para abrir o painel dela. Valores por habitante usam a população do Censo 2022.</p>
       </div>
       <div class="table-actions">
-        <div class="tabs" role="group" aria-label="Visão da tabela">
-          <button type="button" data-tab="alerta" aria-pressed="true">Com alerta</button>
-          <button type="button" data-tab="todas" aria-pressed="false">Todas</button>
-        </div>
-        <button type="button" class="more csv" id="csv-obras">⬇ Baixar CSV</button>
+        <input type="search" id="filtro-ranking" class="filtro-ranking" placeholder="Filtrar municípios" aria-label="Filtrar municípios">
+        <button type="button" class="more csv" id="csv-ranking">⬇ Baixar CSV</button>
       </div>
     </div>
     <div class="card table-card">
       <div class="table-wrap">
         <table>
           <thead><tr>
-            <th data-k="nome">Obra</th>
-            <th data-k="situacao">Situação</th>
+            <th data-k="nome">Município</th>
+            <th data-k="populacao" class="num">População</th>
+            <th data-k="obras" class="num">Obras</th>
+            <th data-k="alertas" class="num">Com alerta</th>
+            <th data-k="alertas_10mil" class="num">Alerta / 10 mil hab.</th>
             <th data-k="previsto" class="num">Previsto</th>
-            <th data-k="pago" class="num">Pago</th>
-            <th data-k="pct_fisico">Executado</th>
-            <th data-k="dt_final_prevista">Prazo final</th>
+            <th data-k="acordado" class="num">Convênios</th>
+            <th data-k="pct_rep">Repassado (em andamento)</th>
           </tr></thead>
-          <tbody id="tbody"></tbody>
+          <tbody id="r-tbody"></tbody>
         </table>
       </div>
-      <div id="empty" class="empty" hidden>Nenhuma obra com esses filtros.</div>
-      <div class="table-foot" id="foot" hidden><button type="button" class="more" id="more">Mostrar mais</button></div>
+      <div class="table-foot" id="r-foot" hidden><button type="button" class="more" id="r-more">Mostrar todos</button></div>
     </div>
+  </section>
+
+  <section id="estadual">
+    <a class="card estadual-card" id="estadual-card" href="municipio.html?ibge=estadual">
+      <div>
+        <h2>Obras estaduais e Governo do Estado</h2>
+        <p class="sub">Obras que abrangem vários municípios ou o estado todo, programas nacionais com ponto no Piauí e os convênios da União com o Governo do Estado.</p>
+      </div>
+      <div class="estadual-nums" id="estadual-nums"></div>
+      <span class="estadual-ir">Abrir →</span>
+    </a>
   </section>
 
   <section id="metodologia">
     <div class="section-head">
       <div>
         <h2>Como ler estes dados</h2>
-        <p class="sub">Os dados vêm de cadastros feitos pelos próprios órgãos e têm limitações importantes. O Obrasgov não guarda histórico: o acompanhamento semanal deste painel começou em 25/11/2026.</p>
+        <p class="sub">Os dados vêm de cadastros feitos pelos próprios órgãos e têm limitações importantes.</p>
       </div>
     </div>
     <div class="method">
-      <div class="card"><h3><span class="n">1</span>Fonte</h3><p><a href="https://api-publica.obrasgov.gestao.gov.br/obras/docs">API de Dados Abertos do Obrasgov.br</a>, do Ministério da Gestão e da Inovação (licença ODbL). Os dados são atualizados automaticamente toda semana.</p></div>
-      <div class="card"><h3><span class="n">2</span>Localização pouco confiável</h3><p>A maioria dos projetos atribuídos a Teresina tem a mesma coordenada genérica, e muitos ficam em outras cidades do Piauí. O painel mostra só os que <i>provavelmente</i> ficam em Teresina, com base em uma heurística sobre o nome da obra. O mapa só mostra coordenadas precisas.</p></div>
-      <div class="card"><h3><span class="n">3</span>Pagamentos e repasses</h3><p>Nas obras, só uma parte dos projetos tem empenhos na API do Obrasgov: <b>"sem dado" não significa que nada foi pago</b>. Os repasses por convênio vêm do <a href="https://portaldatransparencia.gov.br/download-de-dados/convenios">Portal da Transparência</a> (valor liberado pela União) e consideram convênios com vigência a partir de 2015. Convênios com o Governo do Estado e outros órgãos estaduais ficam de fora, porque valem para o Piauí todo. Obra e convênio só são ligados quando o número do convênio aparece no cadastro da obra.</p></div>
-      <div class="card"><h3><span class="n">4</span>Alerta não é irregularidade</h3><p>"Com alerta" = Paralisada, Inacabada ou "Em execução" com prazo vencido. Atrasos podem ter causas legítimas (licenciamento, decisão judicial, rescisão). Valor pago = pagamentos do exercício + restos a pagar pagos.</p></div>
+      <div class="card"><h3><span class="n">1</span>Fontes</h3><p><a href="https://api-publica.obrasgov.gestao.gov.br/obras/docs">API de Dados Abertos do Obrasgov.br</a> (obras com recursos federais), <a href="https://portaldatransparencia.gov.br/download-de-dados/convenios">Portal da Transparência</a> (convênios e repasses da União) e IBGE (população do Censo 2022 e contorno dos municípios). Atualização automática toda semana.</p></div>
+      <div class="card"><h3><span class="n">2</span>Em qual cidade fica cada obra</h3><p>O cadastro muitas vezes usa uma coordenada genérica (por exemplo, o centro de Teresina) para obras de outras cidades. Quando o nome da obra cita um município, ela vai para esse município; senão, vale a localização cadastrada. Obras de vários municípios, estaduais ou nacionais ficam num grupo à parte. É uma regra automática e pode errar em alguns casos.</p></div>
+      <div class="card"><h3><span class="n">3</span>Pagamentos e repasses</h3><p>Só uma parte das obras tem empenhos e pagamentos na API: <b>"sem dado" não significa que nada foi pago</b>. Os convênios são atribuídos ao município de quem recebe e consideram vigência a partir de 2015; os do Governo do Estado ficam no grupo estadual.</p></div>
+      <div class="card"><h3><span class="n">4</span>Comparar com cuidado</h3><p>Cidades maiores têm mais obras: por isso o mapa e o ranking oferecem valores por 10 mil habitantes. "Com alerta" = Paralisada, Inacabada ou "Em execução" com prazo vencido, e pode ter causas legítimas (licenciamento, decisão judicial, rescisão). Um alerta não indica irregularidade.</p></div>
     </div>
   </section>
 </main>
 
 <footer>
   <div class="wrap">
-    <span>Projeto de <a href="https://github.com/santosmiqueias">santosmiqueias</a> · código aberto no <a href="https://github.com/santosmiqueias/obras-teresina">GitHub</a></span>
+    <span>Projeto de <a href="https://github.com/santosmiqueias">santosmiqueias</a> · código aberto no <a href="https://github.com/santosmiqueias/obras-teresina">GitHub</a> (licença MIT)</span>
     <span id="foot-meta"></span>
   </div>
 </footer>
 <div id="tip" role="tooltip"></div>
 
 <script src="vendor/leaflet/leaflet.js"></script>
-<script src="vendor/leaflet.markercluster/leaflet.markercluster.js"></script>
 <script src="assets/comum.js"></script>
-<script src="assets/painel.js"></script>
+<script src="assets/estado.js"></script>
 </body>
 </html>

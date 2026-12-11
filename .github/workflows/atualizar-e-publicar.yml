@@ -44,7 +44,7 @@ jobs:
       - name: Coletar e processar dados
         if: github.event_name != 'push'
         run: |
-          python scripts/coletar.py
+          python scripts/coletar_estado.py
           python scripts/processar.py
           python scripts/registrar_historico.py
           python scripts/coletar_convenios.py
